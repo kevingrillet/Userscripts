@@ -7,7 +7,7 @@
 // @license       GPL-3.0 License
 // @tag           kevingrillet
 // @tag           patreon.com
-// @version       1.0.2
+// @version       1.1.0
 //
 // @homepageURL   https://github.com/kevingrillet/Userscripts/
 // @supportURL    https://github.com/kevingrillet/Userscripts/issues
@@ -34,8 +34,6 @@
     const IMAGE = 'img[data-tag="gallery-image"]';
     const COMMENT = '[data-tag="content-card-comment-thread-container"]';
     const REQUEST_TIMEOUT = 30000;
-    const french = document.documentElement.lang.startsWith('fr');
-    const label = (english, translated) => (french ? translated : english);
     const imageExtensions = {
         'image/jpeg': 'jpg',
         'image/png': 'png',
@@ -59,28 +57,190 @@
         return node;
     }
 
-    const caption = label('Export ZIP', 'Exporter en ZIP');
-    const dialog = element('dialog');
-    dialog.setAttribute('aria-label', caption);
-    dialog.style.cssText = 'max-width:min(32rem, calc(100vw - 3rem));padding:1.4rem;border:1px solid GrayText;border-radius:.75rem;color-scheme:light dark';
-    const instructions = element(
-        'p',
-        label(
-            'Choose the year and other criteria in Patreon’s Filters before exporting.',
-            'Choisis l’année et les autres critères dans les filtres Patreon avant l’export.',
-        ),
+    const dialogThemeTokens = [
+        '--global-bg-elevated-default',
+        '--global-bg-elevated-hover',
+        '--global-content-regular-default',
+        '--global-content-muted-default',
+        '--global-border-muted-default',
+        '--global-border-action-default',
+        '--global-border-action-hover',
+        '--global-primary-surface-default',
+        '--global-primary-surface-hover',
+        '--global-primary-onSurface-default',
+        '--global-radius-md',
+        '--global-radius-lg',
+    ];
+
+    const style = element(
+        'style',
+        `
+        .patreon-zip-button {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-height: 40px;
+            padding: 0 14px;
+            border: 1px solid var(--global-border-action-default, GrayText);
+            border-radius: var(--global-radius-md, 8px);
+            background: transparent;
+            color: var(--global-content-regular-default, CanvasText);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 550;
+            line-height: 1.4;
+            letter-spacing: -.01em;
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+        .patreon-zip-button:not(:disabled):hover {
+            border-color: var(--global-border-action-hover, currentColor);
+            background: var(--global-bg-elevated-hover, Canvas);
+            color: var(--global-content-regular-default, CanvasText);
+        }
+        .patreon-zip-button:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: 2px;
+        }
+        .patreon-zip-button:disabled { opacity: .5; cursor: default; }
+        .patreon-zip-button[hidden] { display: none; }
+        [data-tag="post-feed-filter-toggle"], .patreon-zip-trigger { vertical-align: middle; }
+        .patreon-zip-trigger { margin-inline-start: 8px; }
+        .patreon-zip-button svg { display: block; flex: none; }
+
+        #patreon-zip-dialog {
+            box-sizing: border-box;
+            width: min(600px, calc(100% - 32px));
+            max-width: none;
+            max-height: calc(100% - 32px);
+            padding: 0;
+            border: 0;
+            border-radius: var(--global-radius-lg, 12px);
+            background: var(--global-bg-elevated-default, Canvas);
+            color: var(--global-content-regular-default, CanvasText);
+            box-shadow: 0 12px 40px #0005;
+            overflow: hidden;
+        }
+        #patreon-zip-dialog[open] { display: flex; flex-direction: column; }
+        #patreon-zip-dialog::backdrop { background: #000a; }
+        .patreon-zip-header, .patreon-zip-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 16px 24px;
+        }
+        .patreon-zip-header {
+            justify-content: space-between;
+            border-bottom: 1px solid var(--global-border-muted-default, GrayText);
+        }
+        .patreon-zip-header h2 { margin: 0; font-size: 22px; font-weight: 550; line-height: 1.3; }
+        .patreon-zip-dismiss {
+            min-width: 32px;
+            min-height: 32px;
+            padding: 0;
+            border-color: transparent;
+            color: var(--global-content-muted-default, GrayText);
+        }
+        .patreon-zip-body { padding: 20px 24px; overflow: auto; font-size: 14px; line-height: 1.5; }
+        .patreon-zip-body p { margin: 0; }
+        .patreon-zip-body > p:first-child { color: var(--global-content-muted-default, GrayText); }
+        .patreon-zip-scope { margin: 16px 0 0; border-top: 1px solid var(--global-border-muted-default, GrayText); }
+        .patreon-zip-scope > div {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 2px 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--global-border-muted-default, GrayText);
+        }
+        .patreon-zip-scope dt { font-weight: 550; }
+        .patreon-zip-scope dd { margin: 0; }
+        .patreon-zip-body [role="status"]:not(:empty) { margin-top: 16px; }
+        .patreon-zip-actions {
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            border-top: 1px solid var(--global-border-muted-default, GrayText);
+        }
+        .patreon-zip-primary {
+            border-color: transparent;
+            background: var(--global-primary-surface-default, Highlight);
+            color: var(--global-primary-onSurface-default, HighlightText);
+        }
+        .patreon-zip-primary:not(:disabled):hover {
+            border-color: transparent;
+            background: var(--global-primary-surface-hover, Highlight);
+            color: var(--global-primary-onSurface-default, HighlightText);
+        }
+        .patreon-zip-primary:focus-visible {
+            outline-color: var(--global-content-regular-default, CanvasText);
+        }
+        `,
     );
+
+    function icon(pathData) {
+        const namespace = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(namespace, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '18');
+        svg.setAttribute('height', '18');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS(namespace, 'path');
+        path.setAttribute('d', pathData);
+        svg.append(path);
+        return svg;
+    }
+
+    function action(tag, text, className = '') {
+        const node = element(tag, text);
+        node.className = `patreon-zip-button ${className}`.trim();
+        return node;
+    }
+
+    const dialog = element('dialog');
+    dialog.id = 'patreon-zip-dialog';
+    dialog.lang = 'en';
+    dialog.setAttribute('aria-labelledby', 'patreon-zip-heading');
+    const heading = element('h2', 'Export posts');
+    heading.id = 'patreon-zip-heading';
+    const dismiss = action('button', '', 'patreon-zip-dismiss');
+    dismiss.setAttribute('aria-label', 'Close export dialog');
+    dismiss.append(icon('M6 6l12 12M18 6 6 18'));
+    const header = element('header');
+    header.className = 'patreon-zip-header';
+    header.append(heading, dismiss);
+
+    const accessValue = element('dd');
+    const dateValue = element('dd');
+    const scopeInfo = element('dl');
+    scopeInfo.className = 'patreon-zip-scope';
+    const accessRow = element('div');
+    accessRow.append(element('dt', 'Post access'), accessValue);
+    const dateRow = element('div');
+    dateRow.append(element('dt', 'Date range'), dateValue);
+    scopeInfo.append(accessRow, dateRow);
+
     const status = element('p');
     status.setAttribute('role', 'status');
-    const enableAccess = element('a', label('Enable “Posts I can access”', 'Activer « Publications auxquelles je peux accéder »'));
-    const scanButton = element('button', label('Find matching posts', 'Rechercher les publications'));
-    const buildButton = element('button', label('Build ZIP', 'Préparer le ZIP'));
-    const download = element('a', label('Download ZIP', 'Télécharger le ZIP'));
-    const closeButton = element('button', label('Close', 'Fermer'));
-    const actions = element('div');
-    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:.75rem;align-items:center';
-    actions.append(enableAccess, scanButton, buildButton, download, closeButton);
-    dialog.append(element('h2', caption), instructions, status, actions);
+    const body = element('div');
+    body.className = 'patreon-zip-body';
+    body.append(element('p', 'Use Patreon’s Filters to choose a year or narrow down the posts.'), scopeInfo, status);
+    const enableAccess = action('a', 'Enable access filter', 'patreon-zip-primary');
+    const scanButton = action('button', 'Find matching posts', 'patreon-zip-primary');
+    const buildButton = action('button', 'Build ZIP', 'patreon-zip-primary');
+    const download = action('a', 'Download ZIP', 'patreon-zip-primary');
+    const closeButton = action('button', 'Close');
+    const actions = element('footer');
+    actions.className = 'patreon-zip-actions';
+    actions.append(closeButton, enableAccess, scanButton, buildButton, download);
+    dialog.append(header, body, actions);
 
     function isCreatorFeed() {
         return /^\/(?:cw\/|c\/)?[^/]+\/posts\/?$/i.test(location.pathname);
@@ -93,12 +253,20 @@
             return;
         }
         const filter = document.querySelector('[data-tag="post-feed-filter-toggle"]');
-        if (!filter || toolbarButton?.isConnected) return;
-        toolbarButton = element('button', caption);
-        toolbarButton.style.cssText =
-            'margin-inline-start:.5rem;padding:.3rem .6rem;border:1px solid currentColor;border-radius:.5rem;background:transparent;color:inherit;white-space:nowrap;cursor:pointer';
+        if (!filter) return;
+        if (!style.isConnected) document.head.append(style);
+        if (toolbarButton?.isConnected) return;
+        toolbarButton = action('button', 'Export ZIP', 'patreon-zip-trigger');
+        toolbarButton.lang = 'en';
+        toolbarButton.setAttribute('aria-haspopup', 'dialog');
+        toolbarButton.prepend(icon('M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'));
         toolbarButton.addEventListener('click', openDialog);
         filter.after(toolbarButton);
+    }
+
+    function updatePrimaryAction() {
+        scanButton.classList.toggle('patreon-zip-primary', buildButton.hidden && download.hidden);
+        buildButton.classList.toggle('patreon-zip-primary', download.hidden);
     }
 
     function openDialog() {
@@ -113,9 +281,12 @@
         download.hidden = true;
         currentScan = null;
         releaseDownload();
-        status.textContent = !filtered
-            ? label('Enable Patreon’s access filter first.', 'Active d’abord le filtre d’accès de Patreon.')
-            : label(`Period: ${period || 'all dates'}`, `Période sélectionnée : ${period || 'toutes les dates'}`);
+        updatePrimaryAction();
+        accessValue.textContent = filtered ? 'Accessible posts only' : 'Access filter required';
+        dateValue.textContent = period || 'All dates';
+        status.textContent = '';
+        const theme = getComputedStyle(toolbarButton);
+        dialogThemeTokens.forEach((token) => dialog.style.setProperty(token, theme.getPropertyValue(token)));
         // Patreon can replace its initial document during hydration.
         if (!dialog.isConnected) document.body.append(dialog);
         dialog.showModal();
@@ -129,8 +300,7 @@
 
     function assertScope(source, signal) {
         if (signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
-        if (location.href !== source)
-            throw new Error(label('The Patreon filters changed. Run a new search.', 'Les filtres Patreon ont changé. Relance la recherche.'));
+        if (location.href !== source) throw new Error('The Patreon filters changed. Run a new search.');
     }
 
     function parseURL(value, base = location.href) {
@@ -219,11 +389,11 @@
             if (document.querySelectorAll(CARD).length > previousCardCount) return;
             await new Promise((resolve) => setTimeout(resolve, 200));
         }
-        throw new Error(label('Patreon did not finish loading the next page. Try again.', 'Patreon n’a pas chargé la page suivante. Réessaie.'));
+        throw new Error('Patreon did not finish loading the next page. Try again.');
     }
 
     async function scan(source, signal) {
-        if (new URL(source).searchParams.get(ACCESS) !== 'true') throw new Error(label('Enable the access filter first.', 'Active d’abord le filtre d’accès.'));
+        if (new URL(source).searchParams.get(ACCESS) !== 'true') throw new Error('Enable the access filter first.');
         const posts = new Map();
         collectVisiblePosts(posts);
         let next = findLoadMore();
@@ -232,7 +402,7 @@
             const previousCardCount = document.querySelectorAll(CARD).length;
             next.click();
             await waitForMore(posts, source, signal, previousCardCount);
-            status.textContent = label(`Searching… ${posts.size} posts found`, `Recherche… ${posts.size} publication(s) trouvée(s)`);
+            status.textContent = `Searching… ${posts.size} found`;
             next = findLoadMore();
         }
         return [...posts.values()];
@@ -277,7 +447,7 @@
                 finish(reject, new DOMException('Export cancelled', 'AbortError'));
             };
             const timer = setTimeout(() => {
-                finish(reject, new Error(label('Download timed out', 'Délai de téléchargement dépassé')));
+                finish(reject, new Error('Download timed out'));
                 request.abort();
             }, REQUEST_TIMEOUT);
             const request = GM_xmlhttpRequest({
@@ -286,7 +456,7 @@
                 anonymous: true,
                 responseType: 'blob',
                 onload: (response) => finish(resolve, response),
-                onerror: () => finish(reject, new Error(label('Download failed', 'Échec du téléchargement'))),
+                onerror: () => finish(reject, new Error('Download failed')),
                 onabort: () => finish(reject, new DOMException('Download cancelled', 'AbortError')),
             });
             signal.addEventListener('abort', cancel, { once: true });
@@ -295,7 +465,7 @@
 
     async function getPostDetails(post, signal) {
         return fetchPatreon(post.url, signal, async (response) => {
-            if (getPostURL(response.url)?.id !== post.id) throw new Error(label('Publication unavailable', 'Publication indisponible'));
+            if (getPostURL(response.url)?.id !== post.id) throw new Error('Post unavailable');
             // A template keeps scripts and media in the fetched HTML inert.
             const template = element('template');
             template.innerHTML = await response.text();
@@ -323,7 +493,7 @@
               }));
         const type = file.blob?.type.split(';')[0].toLowerCase();
         if (!file.blob?.size || /html|javascript/.test(type) || (asset.image && !type.startsWith('image/'))) {
-            throw new Error(label('Unexpected file contents', 'Contenu du fichier inattendu'));
+            throw new Error('Unexpected file contents');
         }
         return { ...file, type };
     }
@@ -392,7 +562,7 @@
         const issues = [];
         for (const [index, post] of posts.entries()) {
             assertScope(source, signal);
-            status.textContent = label(`Preparing post ${index + 1} of ${posts.length}…`, `Préparation de la publication ${index + 1} sur ${posts.length}…`);
+            status.textContent = `Preparing post ${index + 1} of ${posts.length}…`;
             let details;
             try {
                 details = await getPostDetails(post, signal);
@@ -405,7 +575,7 @@
                 }
             }
             if (details?.locked) {
-                issues.push(`${post.title} — ${label('locked', 'verrouillée')}`);
+                issues.push(`${post.title} — locked`);
                 continue;
             }
             const date = details?.date || post.dateLabel;
@@ -421,7 +591,7 @@
                 } catch (error) {
                     assertScope(source, signal);
                     if (error.status === 429) throw error;
-                    issues.push(`${post.title} — ${asset.name || label(`file ${assetIndex + 1}`, `fichier ${assetIndex + 1}`)} — ${error.message}`);
+                    issues.push(`${post.title} — ${asset.name || `file ${assetIndex + 1}`} — ${error.message}`);
                     continue;
                 }
                 const name = fileName(asset, file, assetIndex + 1);
@@ -434,7 +604,7 @@
         }
 
         assertScope(source, signal);
-        const title = label('Patreon post export', 'Export des publications Patreon');
+        const title = 'Patreon post export';
         const index = entries
             .map(({ title: name, folder, date, url, saved }) => {
                 const local = encodeURIComponent(folder);
@@ -446,7 +616,7 @@
         addZipText(
             zip,
             'index.html',
-            `<!doctype html><html lang="${french ? 'fr' : 'en'}"><meta charset="utf-8"><title>${title}</title><h1>${title}</h1><p><a href="${escapeHTML(source)}">Patreon</a></p><ol>${index}</ol>${problems ? `<h2>${label('Export issues', 'Éléments manquants')}</h2><ul>${problems}</ul>` : ''}</html>`,
+            `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><h1>${title}</h1><p><a href="${escapeHTML(source)}">Patreon</a></p><ol>${index}</ol>${problems ? `<h2>Export issues</h2><ul>${problems}</ul>` : ''}</html>`,
         );
         zip.end();
         return { blob: new Blob(chunks, { type: 'application/zip' }), count: entries.length, issues: issues.length };
@@ -457,15 +627,15 @@
         const controller = new AbortController();
         activeExport = controller;
         scanButton.disabled = buildButton.disabled = true;
-        closeButton.textContent = label('Cancel', 'Annuler');
+        closeButton.textContent = 'Cancel';
         try {
             await action(controller.signal);
         } catch (error) {
-            if (!controller.signal.aborted) status.textContent = error.message || label('Export failed', 'Échec de l’export');
+            if (!controller.signal.aborted) status.textContent = error.message || 'Export failed';
         } finally {
             activeExport = null;
             scanButton.disabled = buildButton.disabled = false;
-            closeButton.textContent = label('Close', 'Fermer');
+            closeButton.textContent = 'Close';
         }
     }
 
@@ -473,20 +643,23 @@
         run(async (signal) => {
             const source = location.href;
             buildButton.hidden = download.hidden = true;
-            status.textContent = label('Searching…', 'Recherche…');
+            updatePrimaryAction();
+            status.textContent = 'Searching…';
             const posts = await scan(source, signal);
             assertScope(source, signal);
             currentScan = { source, posts };
             buildButton.hidden = !posts.length;
+            updatePrimaryAction();
             status.textContent = posts.length
-                ? label(`${posts.length} accessible posts found.`, `${posts.length} publication(s) accessible(s) trouvée(s).`)
-                : label('No accessible posts match these filters.', 'Aucune publication accessible ne correspond à ces filtres.');
+                ? `${posts.length} accessible ${posts.length === 1 ? 'post' : 'posts'} found.`
+                : 'No accessible posts match these filters.';
         }),
     );
     buildButton.addEventListener('click', () =>
         run(async (signal) => {
             const selection = currentScan;
             download.hidden = true;
+            updatePrimaryAction();
             releaseDownload();
             if (!selection) return;
             const result = await build(selection, signal);
@@ -498,12 +671,12 @@
             download.href = objectURL;
             download.download = `Patreon - ${safeName(tryDecode(creator))} - ${safeName(period)}.zip`;
             download.hidden = false;
-            status.textContent = label(
-                `ZIP ready with ${result.count} posts. ${result.issues} issues are listed in the index.`,
-                `ZIP prêt avec ${result.count} publication(s). Éléments manquants indiqués dans l’index : ${result.issues}.`,
-            );
+            updatePrimaryAction();
+            const readyMessage = `ZIP ready with ${result.count} ${result.count === 1 ? 'post' : 'posts'}.`;
+            status.textContent = result.issues ? `${readyMessage} See the index for details about missing files or posts.` : readyMessage;
         }),
     );
+    dismiss.addEventListener('click', () => dialog.close());
     closeButton.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
         activeExport?.abort();

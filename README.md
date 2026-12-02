@@ -178,7 +178,7 @@ Highlight mods that have been updated since your last download
 [![Patreon - Post Export](https://img.shields.io/badge/Install-green.svg?logo=tampermonkey&style=for-the-badge)](https://raw.githubusercontent.com/kevingrillet/Userscripts/main/user.js/[Patreon]%20Post%20Export.user.js)
 
 - Open a creator’s **Posts** tab and use Patreon’s **Filters** to select a year, post type, or other criteria. The exporter requires **Posts I can access** and offers to enable it.
-- Select **Export ZIP** to find all matching accessible posts, including additional pages. Review the count before building the archive.
+- Select **Export ZIP** next to **Filters** to open the English export dialog and find all matching accessible posts, including additional pages. Review the count before building the archive.
 - The ZIP contains an index and a folder per post with its text, original link, gallery images, and available Patreon attachments. The index lists any files that could not be retrieved. Embedded videos are available through the original post link.
 
 ## Pokeclicker
