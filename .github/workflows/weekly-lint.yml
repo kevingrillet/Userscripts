@@ -1,0 +1,11 @@
+name: Weekly lint
+
+on:
+  schedule:
+    - cron: '0 0 * * SUN'
+
+jobs:
+  lint:
+    uses: ./.github/workflows/lint.yml
+  lint-pokeclicker:
+    uses: ./.github/workflows/lint-pokeclicker.yml

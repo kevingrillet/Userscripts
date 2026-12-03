@@ -6,8 +6,7 @@ on:
       - 'lab/pokeclicker/*.js'
       - 'lab/pokeclicker/**/*.js'
   pull_request:
-  schedule:
-    - cron:  '0 0 * * SUN'
+  workflow_call:
 
 jobs:
   eslint-pokeclicker:
