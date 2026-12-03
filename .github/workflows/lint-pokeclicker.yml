@@ -6,9 +6,6 @@ on:
       - 'lab/pokeclicker/*.js'
       - 'lab/pokeclicker/**/*.js'
   pull_request:
-    paths:
-      - 'lab/pokeclicker/*.js'
-      - 'lab/pokeclicker/**/*.js'
   schedule:
     - cron:  '0 0 * * SUN'
 

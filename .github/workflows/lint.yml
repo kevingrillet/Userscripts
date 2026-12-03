@@ -10,13 +10,6 @@ on:
       - '![WIP]/**'
       - '!lab/**'
   pull_request:
-    paths:
-      - '*.js'
-      - '**/*.js'
-      - '*.md'
-      - '**/*.md'
-      - '![WIP]/**'
-      - '!lab/**'
   schedule:
     - cron:  '0 0 * * SUN'
 
